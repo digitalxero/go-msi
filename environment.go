@@ -26,7 +26,7 @@ func (e environmentEntry) validate() error {
 	}
 	switch {
 	case actions > 1:
-		return fmt.Errorf("name %q combines the exclusive prefixes =, + and !", e.name)
+		return fmt.Errorf("name %q: the prefixes =, + and ! are mutually exclusive", e.name)
 	case bare == "":
 		return fmt.Errorf("name %q has no variable name", e.name)
 	case strings.ContainsAny(bare, "=\x00"):
