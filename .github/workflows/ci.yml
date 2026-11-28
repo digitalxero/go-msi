@@ -42,6 +42,9 @@ jobs:
       - name: Raw AppSearch schema, saved directory upgrade, and override precedence
         shell: pwsh
         run: ./scripts/verify_search_windows.ps1
+      - name: Environment table install, upgrade, repair and removal
+        shell: pwsh
+        run: ./scripts/verify_environment_windows.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:

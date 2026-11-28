@@ -77,6 +77,10 @@ func validateEnvironmentPart(name, value string) error {
 	if rest == "" || separator == '[' || separator == ']' {
 		return fmt.Errorf("value of %q needs a separator and a value next to [~]", name)
 	}
+	// Windows splits PATH on ";" only: any other separator damages its last entry
+	if separator != ';' && strings.EqualFold(name, "PATH") {
+		return fmt.Errorf("value of %q must use the separator \";\", not %q", name, separator)
+	}
 	if strings.ContainsRune(rest, separator) {
 		return fmt.Errorf("value of %q may hold only one value, without the separator %q", name, separator)
 	}

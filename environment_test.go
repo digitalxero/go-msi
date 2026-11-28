@@ -55,6 +55,9 @@ func TestEnvironmentAbsentWhenUnused(t *testing.T) {
 	db := buildEnvironmentPackage(t, nil)
 	_, err := db.GetTable("Environment")
 	assert.Error(t, err)
+	for _, action := range []string{"RemoveEnvironmentStrings", "WriteEnvironmentStrings"} {
+		assert.Equal(t, int16(-1), seqActionSeq(t, db, "InstallExecuteSequence", action), action)
+	}
 }
 
 func TestEnvironmentValidation(t *testing.T) {
@@ -93,6 +96,8 @@ func TestEnvironmentValidation(t *testing.T) {
 		{"path", "x", "PATH"},
 		{"!-PATH", "", "PATH"},
 		{"+PATH", "x", "PATH"},
+		{"=-*PATH", `[~]|C:\Tools`, `separator ";"`},
+		{"=-*Path", `C:\Tools|[~]`, `separator ";"`},
 	} {
 		b := NewPackage().WithProductName("Env").WithManufacturer("go-msi").WithVersion("1.0.0")
 		b.RootDirectory("INSTALLFOLDER", "App").Component("Main").WithEnvironment(tt.name, tt.value)

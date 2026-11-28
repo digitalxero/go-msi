@@ -310,7 +310,10 @@ scheduled only when the table has rows.
 - a name or value over 255 characters, or NUL in the value;
 - `[~]` with the `+` prefix, more than once, or anywhere but at the start or end;
 - next to `[~]`, anything but a separator and one value that does not contain it;
-- a `PATH` value without `[~]`, which would replace or delete the whole `PATH`.
+- a `PATH` value without `[~]`, which would replace or delete the whole `PATH`, or
+  with a separator other than `;`.
+
+An empty value deletes the variable; it does not set it to an empty string.
 
 ### AppSearch schema
 

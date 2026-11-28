@@ -265,7 +265,9 @@ type ComponentBuilder interface {
 	// absent, "-" remove on uninstall, "!" remove on install, "*" machine
 	// rather than user variable). "[~]" in value stands for the existing value:
 	// WithEnvironment("=-*PATH", "[~];[INSTALLFOLDER]") appends to the machine
-	// PATH and removes only that entry on uninstall.
+	// PATH and removes only that entry on uninstall. An empty value deletes the
+	// variable; it does not set it to an empty string. PATH accepts only a value
+	// that extends it with the separator ";".
 	WithEnvironment(name, value string) ComponentBuilder
 
 	// Shortcut adds a shortcut owned by this component. For a non-advertised
