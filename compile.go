@@ -106,6 +106,9 @@ func encodeRegistryValue(v any) any {
 	}
 }
 
+// msidbRemoveFileInstallModeOnRemove runs a RemoveFile row on component removal.
+const msidbRemoveFileInstallModeOnRemove int16 = 2
+
 // compileMSIPackage turns a validated *msiPackage into a ready-to-serialize
 // msiDatabase. It returns an error for any graph problems (cycles, missing
 // parents, duplicate logical basenames within a directory after shortname
@@ -134,6 +137,10 @@ func compileMSIPackage(p *msiPackage) (msiDatabase, error) {
 			ensureStandardDirectory(p, e.directory)
 		}
 		ensureStandardDirectory(p, e.workingDirectory)
+	}
+
+	for _, e := range p.removeFolderEntries {
+		ensureStandardDirectory(p, e.directory)
 	}
 
 	db := newMSIDatabaseBuilder()
@@ -383,6 +390,19 @@ func compileMSIPackage(p *msiPackage) (msiDatabase, error) {
 			}
 		}
 		db.WithTable(envTbl)
+	}
+	if len(p.removeFolderEntries) > 0 {
+		removeTbl := createMSIRemoveFileTable()
+		for i, e := range p.removeFolderEntries {
+			removeID := fmt.Sprintf("rmf%02d_%s", i, sanitizeIDSegment(e.component))
+			// A NULL FileName stands for the folder itself.
+			row := newMSIRowBuilder().WithColumns(removeTbl.columns()...).
+				WithValues(removeID, e.component, nil, e.directory, msidbRemoveFileInstallModeOnRemove).Build()
+			if err := removeTbl.addRow(row); err != nil {
+				return nil, fmt.Errorf("msi compile: RemoveFile row %s: %w", removeID, err)
+			}
+		}
+		db.WithTable(removeTbl)
 	}
 
 	// 3. Components + files (basic wiring for P1G2-031).
