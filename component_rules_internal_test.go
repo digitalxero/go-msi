@@ -187,6 +187,17 @@ func TestICE92_ReadsKeyPathColumn(t *testing.T) {
 	assert.NotEmpty(t, runRule(t, runICE92, withoutKP, file))
 }
 
+func buildICETestDB(t *testing.T, tables ...msiTable) msiDatabase {
+	t.Helper()
+	b := newMSIDatabaseBuilder()
+	for _, tbl := range tables {
+		b.WithTable(tbl)
+	}
+	db, err := b.Build()
+	require.NoError(t, err)
+	return db
+}
+
 func TestICE80_64BitComponentIn32BitDirectory(t *testing.T) {
 	run := func(t *testing.T, template string, tables ...msiTable) []Finding {
 		t.Helper()
@@ -214,6 +225,33 @@ func TestICE80_64BitComponentIn32BitDirectory(t *testing.T) {
 	t.Run("64-bit component in 64-bit directory is clean", func(t *testing.T) {
 		comp := iceTableWithRows(t, "Component", compRow("C1", "", "ProgramFiles64Folder", msidbComponentAttributes64bit))
 		assert.Empty(t, run(t, "x64;1033", comp))
+	})
+	t.Run("32-bit component in 64-bit directory", func(t *testing.T) {
+		for _, dir := range []string{"ProgramFiles64Folder", "CommonFiles64Folder", "System64Folder"} {
+			comp := iceTableWithRows(t, "Component", compRow("C1", "", dir, 0))
+			f := run(t, "x64;1033", comp)
+			require.Len(t, f, 1, "32-bit component in %s", dir)
+			assert.Equal(t, "Directory_", f[0].Column())
+			assert.Equal(t, SeverityError, f[0].Severity())
+		}
+	})
+	t.Run("bitness is inherited by subdirectories", func(t *testing.T) {
+		for base, attrs := range map[string]int16{"ProgramFiles64Folder": 0, "ProgramFilesFolder": msidbComponentAttributes64bit} {
+			dirs := iceTableWithRows(t, "Directory",
+				[]any{"TARGETDIR", nil, "SourceDir"},
+				[]any{base, "TARGETDIR", "."},
+				[]any{"APPDIR", base, "App"},
+				[]any{"SUBDIR", "APPDIR", "sub"})
+			comp := iceTableWithRows(t, "Component", compRow("C1", "", "SUBDIR", attrs))
+			f := ice80ComponentDirectories(newIceContext(buildICETestDB(t, dirs, comp), msiSummaryInfo{}))
+			require.Len(t, f, 1, "component below %s", base)
+			assert.Contains(t, f[0].Error(), "SUBDIR")
+		}
+	})
+	t.Run("directory loop terminates", func(t *testing.T) {
+		dirs := iceTableWithRows(t, "Directory", []any{"A", "B", "a"}, []any{"B", "A", "b"})
+		comp := iceTableWithRows(t, "Component", compRow("C1", "", "A", 0))
+		assert.Empty(t, ice80ComponentDirectories(newIceContext(buildICETestDB(t, dirs, comp), msiSummaryInfo{})))
 	})
 	t.Run("template half still fires", func(t *testing.T) {
 		comp := iceTableWithRows(t, "Component", compRow("C1", "", "ProgramFiles64Folder", msidbComponentAttributes64bit))

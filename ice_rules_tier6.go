@@ -360,8 +360,8 @@ var msi32BitDirectories = map[string]bool{
 	"ProgramFilesFolder": true, "CommonFilesFolder": true, "SystemFolder": true,
 }
 
-// runICE80 cross-checks the package's 64-bit content in both directions: a
-// 64-bit component must not live in a 32-bit-only standard directory, and a
+// runICE80 cross-checks the package's 64-bit content: a component and its
+// directory must have the same bitness, and a
 // package that uses any 64-bit feature — 64-bit components, the *64Folder
 // standard directories, 64-bit script custom actions, or 64-bit registry
 // searches — must declare a 64-bit platform (x64, Intel64 or Arm64) in its
@@ -447,10 +447,20 @@ func runICE80(ctx *iceContext) []Finding {
 	return findings
 }
 
-// ice80ComponentDirectories reports every 64-bit component whose Directory_ is
-// one of the 32-bit-only standard directories ("This 64BitComponent uses
-// 32BitDirectory" in Microsoft's ICE80).
+// ice80ComponentDirectories reports every component whose Directory_ is of the
+// other bitness ("This 64BitComponent uses 32BitDirectory" and "This
+// 32BitComponent uses 64BitDirectory" in Microsoft's ICE80). A directory takes
+// the bitness of its nearest standard ancestor.
 func ice80ComponentDirectories(ctx *iceContext) []Finding {
+	parents := map[string]string{}
+	for _, r := range ctx.rowsOf("Directory") {
+		v := r.values()
+		if len(v) < 2 {
+			continue
+		}
+		dir, _ := v[0].(string)
+		parents[dir], _ = v[1].(string)
+	}
 	var findings []Finding
 	for _, r := range ctx.rowsOf("Component") {
 		v := r.values()
@@ -459,11 +469,24 @@ func ice80ComponentDirectories(ctx *iceContext) []Finding {
 		}
 		comp, _ := v[0].(string)
 		dir, _ := v[2].(string)
-		if iceInt16(v[3])&msidbComponentAttributes64bit != 0 && msi32BitDirectories[dir] {
-			findings = append(findings, &msiFinding{
-				ice: "ICE80", sev: SeverityError, table: "Component", column: "Directory_", rowKeys: rowPKs(r),
-				message: fmt.Sprintf("64-bit component %q uses 32-bit directory %q; use the matching 64-bit standard directory or clear the 64-bit attribute", comp, dir),
-			})
+		is64 := iceInt16(v[3])&msidbComponentAttributes64bit != 0
+		seen := map[string]bool{} // a Directory table may hold a parent loop
+		for d := dir; d != "" && !seen[d]; d = parents[d] {
+			seen[d] = true
+			if !msi64BitDirectories[d] && !msi32BitDirectories[d] {
+				continue
+			}
+			if is64 != msi64BitDirectories[d] {
+				message := fmt.Sprintf("32-bit component %q uses 64-bit directory %q; use the matching 32-bit standard directory or set the 64-bit attribute", comp, dir)
+				if is64 {
+					message = fmt.Sprintf("64-bit component %q uses 32-bit directory %q; use the matching 64-bit standard directory or clear the 64-bit attribute", comp, dir)
+				}
+				findings = append(findings, &msiFinding{
+					ice: "ICE80", sev: SeverityError, table: "Component", column: "Directory_", rowKeys: rowPKs(r),
+					message: message,
+				})
+			}
+			break
 		}
 	}
 	return findings

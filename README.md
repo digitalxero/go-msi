@@ -287,7 +287,9 @@ call, or an install directory whose parent the caller declared, is left exactly
 as authored. ICE80 then cross-checks the result, failing the build if 64-bit
 content (64-bit components, the `*64Folder` directories, 64-bit script custom
 actions, or 64-bit registry searches) appears in a package whose `Template`
-declares a 32-bit platform.
+declares a 32-bit platform. It also fails the build if a component and its
+directory differ in bitness, including a directory below a standard 32-bit or
+64-bit folder.
 
 ### Environment variables
 
