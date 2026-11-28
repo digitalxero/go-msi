@@ -250,6 +250,18 @@ Run it from this repository with an icon-bearing Windows executable:
 go run ./examples/shortcuts /path/to/app.exe MyApp.msi
 ```
 
+### Removing folders
+
+Windows Installer removes the folders it creates for files, but a folder in the
+user profile must also be listed in the `RemoveFile` table
+([ICE64](https://learn.microsoft.com/en-us/windows/win32/msi/ice64)):
+
+```go
+component.WithRemoveFolder("INSTALLFOLDER")
+```
+
+The folder is removed, only if empty, when the component is removed.
+
 ### Target platform
 
 `WithPlatform` sets the architecture recorded in the SummaryInformation

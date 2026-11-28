@@ -181,3 +181,17 @@ repair and remove them. It sets, appends to and prepends to machine variables th
 already exist, appends to `PATH`, and checks that uninstall restores them. Windows
 Installer may drop a trailing `;` from the original `PATH`. The script changes
 machine variables and restores them, so run it only on a disposable machine.
+
+## Removing folders
+
+`ComponentBuilder` gained the method `WithRemoveFolder`. Code that calls the
+builder is not affected, but an independent implementation or mock of that
+interface must add the method. The `RemoveFile` table columns now match the Windows
+Installer schema: `FileName` is a nullable, localizable `WildCardFilename`, and
+`DirProperty` and `InstallMode` are not nullable. Packages without these rows are
+unchanged.
+
+`scripts/verify_remove_folder_windows.ps1`, part of the `windows-compatibility`
+job, validates a per-user package with Darice and has Windows Installer remove it
+after its folders already existed: empty folders are removed, while a folder holding
+a user file is preserved, with its parent.

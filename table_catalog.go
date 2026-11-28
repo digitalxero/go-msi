@@ -453,9 +453,9 @@ var msiTableCatalog = []msiCatalogTableDef{
 		columns: []msiCatalogColumn{
 			{name: "FileKey", position: 1, colType: msiColIdentifier, width: 72, key: true, category: "Identifier"},
 			{name: "Component_", position: 2, colType: msiColIdentifier, width: 72, category: "Identifier", keyTable: "Component", keyColumn: msiCatInt16(1)},
-			{name: "FileName", position: 3, colType: msiColText, width: 255, nullable: true, category: "Text"},
-			{name: "DirProperty", position: 4, colType: msiColIdentifier, width: 72, nullable: true, category: "Identifier"},
-			{name: "InstallMode", position: 5, colType: msiColInteger, width: 2, nullable: true, category: "Integer"},
+			{name: "FileName", position: 3, colType: msiColFilename, width: 255, nullable: true, localizable: true, category: "WildCardFilename"},
+			{name: "DirProperty", position: 4, colType: msiColIdentifier, width: 72, category: "Identifier"},
+			{name: "InstallMode", position: 5, colType: msiColInteger, width: 2, category: "Integer"},
 		},
 	},
 	{
