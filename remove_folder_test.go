@@ -82,3 +82,13 @@ func TestRemoveFileSchema(t *testing.T) {
 	assert.False(t, columns[3].isNullable(), "DirProperty")
 	assert.False(t, columns[4].isNullable(), "InstallMode")
 }
+
+// A row the table cannot hold is reported by the compiler, not dropped.
+func TestCompileRemoveFolderRowError(t *testing.T) {
+	_, err := compileMSIPackage(&msiPackage{
+		productName: "Remove Row", manufacturer: "Tester", version: "1.0.0",
+		dirEntries:          map[string]*dirEntry{"TARGETDIR": {id: "TARGETDIR", defaultDir: "SourceDir"}},
+		removeFolderEntries: []removeFolderEntry{{component: "Main"}}, // DirProperty is not nullable
+	})
+	require.ErrorContains(t, err, "RemoveFile row")
+}
