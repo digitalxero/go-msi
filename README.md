@@ -289,6 +289,20 @@ content (64-bit components, the `*64Folder` directories, 64-bit script custom
 actions, or 64-bit registry searches) appears in a package whose `Template`
 declares a 32-bit platform.
 
+### Environment variables
+
+```go
+component.WithEnvironment("=-*PATH", "[~];[INSTALLFOLDER]")
+```
+
+The name carries the Windows Installer prefixes (`=` set on install, `-` remove
+on uninstall, `*` machine variable) and `[~]` in the value stands for the
+existing value, as described for the
+[Environment table](https://learn.microsoft.com/en-us/windows/win32/msi/environment-table).
+The example appends the install folder to the machine `PATH` and removes only that
+entry on uninstall. `RemoveEnvironmentStrings` and `WriteEnvironmentStrings` are
+scheduled only when the table has rows.
+
 ### AppSearch schema
 
 Registry, INI, component and directory searches always include the required

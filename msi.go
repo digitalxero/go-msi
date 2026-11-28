@@ -260,6 +260,14 @@ type ComponentBuilder interface {
 	// P3: basic/compat registry (single value).
 	WithRegistry(root RegistryRoot, key, name string, value any) ComponentBuilder
 
+	// WithEnvironment adds an Environment row owned by this component. name
+	// carries the Windows Installer prefixes ("=" set on install, "+" set if
+	// absent, "-" remove on uninstall, "!" remove on install, "*" machine
+	// rather than user variable). "[~]" in value stands for the existing value:
+	// WithEnvironment("=-*PATH", "[~];[INSTALLFOLDER]") appends to the machine
+	// PATH and removes only that entry on uninstall.
+	WithEnvironment(name, value string) ComponentBuilder
+
 	// Shortcut adds a shortcut owned by this component. For a non-advertised
 	// shortcut, target is an MSI formatted path such as "[INSTALLFOLDER]app.exe".
 	// A [#FileKey] reference requires the actual File-table key, not a filename.
@@ -374,6 +382,8 @@ type msiPackage struct {
 	serviceInstallEntries []serviceInstallEntry
 	serviceControlEntries []serviceControlEntry
 
+	environmentEntries []environmentEntry
+
 	// P4 upgrades + launch conditions.
 	upgradeEntries   []upgradeEntry
 	launchConditions []launchConditionEntry
@@ -436,6 +446,10 @@ type iconEntry struct {
 type binaryEntry struct {
 	name string
 	src  FileSource
+}
+
+type environmentEntry struct {
+	name, value, component string
 }
 
 type registryEntry struct {
@@ -947,6 +961,13 @@ func (c *compHandle) AssociateToFeature(featureID string) ComponentBuilder {
 func (c *compHandle) WithRegistry(root RegistryRoot, key, name string, value any) ComponentBuilder {
 	c.pkg.registryEntries = append(c.pkg.registryEntries, registryEntry{
 		root: root, key: key, name: name, value: value, component: c.id,
+	})
+	return c
+}
+
+func (c *compHandle) WithEnvironment(name, value string) ComponentBuilder {
+	c.pkg.environmentEntries = append(c.pkg.environmentEntries, environmentEntry{
+		name: name, value: value, component: c.id,
 	})
 	return c
 }

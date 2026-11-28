@@ -368,6 +368,19 @@ func compileMSIPackage(p *msiPackage) (msiDatabase, error) {
 		db.WithTable(regTbl)
 	}
 
+	if len(p.environmentEntries) > 0 {
+		envTbl := createMSIEnvironmentTable()
+		for i, e := range p.environmentEntries {
+			envID := fmt.Sprintf("env%02d_%s", i, sanitizeIDSegment(e.component))
+			row := newMSIRowBuilder().WithColumns(envTbl.columns()...).
+				WithValues(envID, e.name, e.value, e.component).Build()
+			if err := envTbl.addRow(row); err != nil {
+				return nil, fmt.Errorf("msi compile: Environment row %s: %w", envID, err)
+			}
+		}
+		db.WithTable(envTbl)
+	}
+
 	// 3. Components + files (basic wiring for P1G2-031).
 	// Components and their attached files are emitted in sorted component ID
 	// order for determinism. GUIDs are derived via msiGUIDv5 when not
