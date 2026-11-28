@@ -2,6 +2,7 @@ package msi
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -54,4 +55,79 @@ func TestEnvironmentAbsentWhenUnused(t *testing.T) {
 	db := buildEnvironmentPackage(t, nil)
 	_, err := db.GetTable("Environment")
 	assert.Error(t, err)
+}
+
+func TestEnvironmentValidation(t *testing.T) {
+	long := strings.Repeat("a", 256)
+	for _, tt := range []struct{ name, value, want string }{
+		{"FOO", "x", ""},
+		{"=-*PATH", "[~];[INSTALLFOLDER]", ""},
+		{"*-=PATH", "[INSTALLFOLDER];[~]", ""},
+		{"!-*Path", "[~];x", ""},
+		{"+FOO", "x", ""},
+		{"FOO", "[~]|a;b", ""},
+		{"!-FOO", "", ""},
+		{long[:255], long[:255], ""},
+		{"", "x", "no variable name"},
+		{"=-*", "x", "no variable name"},
+		{"A=B", "x", "must not contain"},
+		{"A\x00", "x", "must not contain"},
+		{"=+FOO", "x", "prefix"},
+		{"!=FOO", "x", "prefix"},
+		{"--FOO", "x", "prefix"},
+		{long, "x", "255"},
+		{"FOO", long, "255"},
+		{"FOO", "a\x00b", "NUL"},
+		{"FOO", "a;[~];b", "[~]"},
+		{"FOO", "[~];a;[~]", "[~]"},
+		{"+FOO", "[~];a", "+"},
+		{"+-*FOO", "a;[~]", "+"},
+		{"FOO", "[~]", "separator"},
+		{"FOO", "[~];", "separator"},
+		{"FOO", "[~][INSTALLFOLDER]", "separator"},
+		{"FOO", "[INSTALLFOLDER][~]", "separator"},
+		{"FOO", "[~];a;b", "one value"},
+		{"FOO", ";a;[~]", "one value"},
+		{"FOO", "[~];a;", "one value"},
+		{"=-*PATH", "[INSTALLFOLDER]", "PATH"},
+		{"path", "x", "PATH"},
+		{"!-PATH", "", "PATH"},
+		{"+PATH", "x", "PATH"},
+	} {
+		b := NewPackage().WithProductName("Env").WithManufacturer("go-msi").WithVersion("1.0.0")
+		b.RootDirectory("INSTALLFOLDER", "App").Component("Main").WithEnvironment(tt.name, tt.value)
+		_, err := b.Build()
+		if tt.want == "" {
+			assert.NoError(t, err, "%q=%q", tt.name, tt.value)
+		} else {
+			assert.ErrorContains(t, err, tt.want, "%q=%q", tt.name, tt.value)
+		}
+	}
+}
+
+func TestEnvironmentEmptyValueIsNull(t *testing.T) {
+	db := buildEnvironmentPackage(t, map[string]string{"!-FOO": ""})
+	tbl, err := db.GetTable("Environment")
+	require.NoError(t, err)
+	assert.Nil(t, tbl.rows()[0].values()[2])
+}
+
+// The column types of the Windows Installer schema: Name is localizable Text, Value
+// is localizable, nullable Formatted.
+func TestEnvironmentSchema(t *testing.T) {
+	cols := map[string]msiCatalogColumn{}
+	for _, def := range msiTableCatalog {
+		if def.name == "Environment" {
+			for _, c := range def.columns {
+				cols[c.name] = c
+			}
+		}
+	}
+	assert.True(t, cols["Name"].localizable)
+	assert.False(t, cols["Name"].nullable)
+	assert.Equal(t, "Text", cols["Name"].category)
+	assert.True(t, cols["Value"].localizable)
+	assert.True(t, cols["Value"].nullable)
+	assert.Equal(t, "Formatted", cols["Value"].category)
+	assert.Equal(t, msiColFormatted, cols["Value"].colType)
 }

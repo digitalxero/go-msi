@@ -722,6 +722,12 @@ func (p *msiPackage) Build() (Package, error) {
 		return nil, fmt.Errorf("msi: Platform(%d) is not one of Platform_Intel, Platform_Intel64, Platform_x64, Platform_Arm, Platform_Arm64", int(p.platform))
 	}
 
+	for _, e := range p.environmentEntries {
+		if err := e.validate(); err != nil {
+			return nil, fmt.Errorf("msi: Environment of component %q: %w", e.component, err)
+		}
+	}
+
 	// Later slices add deeper graph validation (cycles, missing parents,
 	// duplicate basenames within a dir, keypath rules, etc.).
 	return p, nil

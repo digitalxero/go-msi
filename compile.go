@@ -372,8 +372,12 @@ func compileMSIPackage(p *msiPackage) (msiDatabase, error) {
 		envTbl := createMSIEnvironmentTable()
 		for i, e := range p.environmentEntries {
 			envID := fmt.Sprintf("env%02d_%s", i, sanitizeIDSegment(e.component))
+			var value any // the column is nullable: no value means NULL
+			if e.value != "" {
+				value = e.value
+			}
 			row := newMSIRowBuilder().WithColumns(envTbl.columns()...).
-				WithValues(envID, e.name, e.value, e.component).Build()
+				WithValues(envID, e.name, value, e.component).Build()
 			if err := envTbl.addRow(row); err != nil {
 				return nil, fmt.Errorf("msi compile: Environment row %s: %w", envID, err)
 			}

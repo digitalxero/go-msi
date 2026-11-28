@@ -303,6 +303,15 @@ The example appends the install folder to the machine `PATH` and removes only th
 entry on uninstall. `RemoveEnvironmentStrings` and `WriteEnvironmentStrings` are
 scheduled only when the table has rows.
 
+`Build` rejects entries that break the table's rules:
+
+- repeated prefixes, or more than one of `=`, `+` and `!`;
+- no variable name after the prefixes, or `=` or NUL in it;
+- a name or value over 255 characters, or NUL in the value;
+- `[~]` with the `+` prefix, more than once, or anywhere but at the start or end;
+- next to `[~]`, anything but a separator and one value that does not contain it;
+- a `PATH` value without `[~]`, which would replace or delete the whole `PATH`.
+
 ### AppSearch schema
 
 Registry, INI, component and directory searches always include the required
