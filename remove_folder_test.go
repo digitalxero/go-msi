@@ -81,6 +81,25 @@ func TestRemoveFileSchema(t *testing.T) {
 	assert.True(t, columns[2].isLocalizable())
 	assert.False(t, columns[3].isNullable(), "DirProperty")
 	assert.False(t, columns[4].isNullable(), "InstallMode")
+
+	for _, def := range msiTableCatalog {
+		if def.name == "RemoveFile" {
+			assert.Equal(t, "WildCardFilename", def.columns[2].category)
+		}
+	}
+	// and the written _Validation row says the same
+	validation, err := buildRemoveFolderMSI(t, "INSTALLFOLDER").GetTable("_Validation")
+	require.NoError(t, err)
+	// Columns: [Table, Column, Nullable, MinValue, MaxValue, KeyTable, KeyColumn, Category, ...].
+	found := false
+	for _, row := range validation.rows() {
+		if v := row.values(); v[0] == "RemoveFile" && v[1] == "FileName" {
+			found = true
+			assert.Equal(t, "Y", v[2])
+			assert.Equal(t, "WildCardFilename", v[7])
+		}
+	}
+	assert.True(t, found, "no _Validation row for RemoveFile.FileName")
 }
 
 // A row the table cannot hold is reported by the compiler, not dropped.
