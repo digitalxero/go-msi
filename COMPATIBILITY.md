@@ -75,6 +75,28 @@ profile from its token SID, avoiding the administrator's inherited environment.
 This setup does not grant elevation or administrator membership to that user.
 See [Microsoft DisableMSI policy](https://learn.microsoft.com/en-us/windows/win32/msi/disablemsi).
 
+## Registry action sequence
+
+`RemoveRegistryValues` moved from 3400 to 2600 and `WriteRegistryValues` from 4200
+to 5000, their numbers in Microsoft's
+[Suggested InstallExecuteSequence](https://learn.microsoft.com/en-us/windows/win32/msi/suggested-installexecutesequence).
+Every newly generated package changes, with or without Registry rows, because both
+actions are always scheduled. Packages already built do not change.
+
+Check the dependencies of custom actions in `InstallExecuteSequence`:
+
+- Registry values are now removed before `RemoveShortcuts` (3200), not after it. An
+  action between 2600 and 3400 now runs after the values are removed.
+- Registry values are now written after `CreateShortcuts` (4500). An action between
+  4200 and 5000 now runs before the values are written.
+- This includes actions placed relative to another action:
+  `ScheduleAfter(InstallExecuteSequence, "CreateShortcuts", ...)` still resolves to
+  4501, which used to follow `WriteRegistryValues` and now precedes it. A deferred
+  action that reads an installed value must be scheduled after
+  `WriteRegistryValues`.
+- Actions placed before or after `RemoveRegistryValues` or `WriteRegistryValues`
+  move with them, so their order against the other standard actions changes.
+
 ## Package identity and Windows destination names
 
 `WriteMSI` derives PackageCode from a versioned SHA-256 manifest of the complete
