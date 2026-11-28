@@ -361,10 +361,9 @@ var msi32BitDirectories = map[string]bool{
 }
 
 // runICE80 cross-checks the package's 64-bit content: a component and its
-// directory must have the same bitness, and a
-// package that uses any 64-bit feature — 64-bit components, the *64Folder
-// standard directories, 64-bit script custom actions, or 64-bit registry
-// searches — must declare a 64-bit platform (x64, Intel64 or Arm64) in its
+// directory must have the same bitness, and a package that uses any 64-bit
+// feature — 64-bit components, the *64Folder standard directories, 64-bit
+// script custom actions, or 64-bit registry searches — must declare a 64-bit platform (x64, Intel64 or Arm64) in its
 // SummaryInformation Template.
 func runICE80(ctx *iceContext) []Finding {
 	findings := ice80ComponentDirectories(ctx)
