@@ -45,6 +45,9 @@ jobs:
       - name: Environment table install, upgrade, repair and removal
         shell: pwsh
         run: ./scripts/verify_environment_windows.ps1
+      - name: RemoveFolder removes empty profile folders and keeps others
+        shell: pwsh
+        run: ./scripts/verify_remove_folder_windows.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
