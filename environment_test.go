@@ -131,3 +131,13 @@ func TestEnvironmentSchema(t *testing.T) {
 	assert.Equal(t, "Formatted", cols["Value"].category)
 	assert.Equal(t, msiColFormatted, cols["Value"].colType)
 }
+
+// A row the table cannot hold is reported by the compiler, not dropped.
+func TestCompileEnvironmentRowError(t *testing.T) {
+	_, err := compileMSIPackage(&msiPackage{
+		productName: "Env Row", manufacturer: "Tester", version: "1.0.0",
+		dirEntries:         map[string]*dirEntry{"TARGETDIR": {id: "TARGETDIR", defaultDir: "SourceDir"}},
+		environmentEntries: []environmentEntry{{value: "bar", component: "Main"}}, // Name is not nullable
+	})
+	require.ErrorContains(t, err, "Environment row")
+}
