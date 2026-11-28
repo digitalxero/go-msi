@@ -248,6 +248,14 @@ func TestICE80_64BitComponentIn32BitDirectory(t *testing.T) {
 			assert.Contains(t, f[0].Error(), "SUBDIR")
 		}
 	})
+	t.Run("directory row without a parent column is ignored", func(t *testing.T) {
+		column := newMSIColumnBuilder().WithName("Directory").WithType(msiColIdentifier).WithWidth(72).AsKey().Build()
+		dirs := newMSITableBuilder().WithName("Directory").WithColumns(column).Build()
+		require.NoError(t, dirs.addRow(newMSIRowBuilder().WithColumns(column).WithValues("APPDIR").Build()))
+		comp := iceTableWithRows(t, "Component", compRow("C1", "", "ProgramFiles64Folder", 0))
+		ctx := newIceContext(buildICETestDB(t, dirs, comp), msiSummaryInfo{})
+		assert.Len(t, ice80ComponentDirectories(ctx), 1, "the component's own directory is still checked")
+	})
 	t.Run("directory loop terminates", func(t *testing.T) {
 		dirs := iceTableWithRows(t, "Directory", []any{"A", "B", "a"}, []any{"B", "A", "b"})
 		comp := iceTableWithRows(t, "Component", compRow("C1", "", "A", 0))
