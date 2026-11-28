@@ -153,7 +153,7 @@ func TestCompileP5_ScheduleAfterBeforeAt(t *testing.T) {
 		WithManufacturer("go-msix").
 		WithVersion("1.0.0")
 
-	// After InstallFiles(4000): next standard action is WriteRegistryValues(4200),
+	// After InstallFiles(4000): next standard action is CreateShortcuts(4500),
 	// so the first slot is 4001.
 	b.CustomAction("AfterFiles").SetProperty("A", "1").
 		ScheduleAfter(InstallExecuteSequence, "InstallFiles", "")
@@ -404,4 +404,18 @@ func TestCompileP5_NoCustomActionTableWhenUnused(t *testing.T) {
 	require.NoError(t, err)
 	_, err = readDB.GetTable("CustomAction")
 	assert.Error(t, err, "CustomAction table absent when no custom actions declared")
+}
+
+// TestRegistryActionSequence pins the registry actions to Microsoft's
+// "Suggested InstallExecuteSequence" numbers.
+func TestRegistryActionSequence(t *testing.T) {
+	got := map[string]int16{}
+	previous := int16(0)
+	for _, row := range msiInstallExecuteActions {
+		got[row.action] = row.sequence
+		assert.Greater(t, row.sequence, previous, "%s is listed out of order", row.action)
+		previous = row.sequence
+	}
+	assert.Equal(t, int16(2600), got["RemoveRegistryValues"])
+	assert.Equal(t, int16(5000), got["WriteRegistryValues"])
 }
