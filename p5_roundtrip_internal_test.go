@@ -153,7 +153,7 @@ func TestCompileP5_ScheduleAfterBeforeAt(t *testing.T) {
 		WithManufacturer("go-msix").
 		WithVersion("1.0.0")
 
-	// After InstallFiles(4000): next standard action is WriteRegistryValues(4200),
+	// After InstallFiles(4000): next standard action is CreateShortcuts(4500),
 	// so the first slot is 4001.
 	b.CustomAction("AfterFiles").SetProperty("A", "1").
 		ScheduleAfter(InstallExecuteSequence, "InstallFiles", "")
@@ -404,4 +404,72 @@ func TestCompileP5_NoCustomActionTableWhenUnused(t *testing.T) {
 	require.NoError(t, err)
 	_, err = readDB.GetTable("CustomAction")
 	assert.Error(t, err, "CustomAction table absent when no custom actions declared")
+}
+
+// TestRegistryActionSequence pins the registry actions to Microsoft's
+// "Suggested InstallExecuteSequence" numbers.
+func TestRegistryActionSequence(t *testing.T) {
+	got := map[string]int16{}
+	previous := int16(0)
+	for _, row := range msiInstallExecuteActions {
+		got[row.action] = row.sequence
+		assert.Greater(t, row.sequence, previous, "%s is listed out of order", row.action)
+		previous = row.sequence
+	}
+	assert.Equal(t, int16(2600), got["RemoveRegistryValues"])
+	assert.Equal(t, int16(5000), got["WriteRegistryValues"])
+}
+
+// TestRegistryActionSequenceRoundTrip reads the registry actions, and custom
+// actions placed around them, back from a written package. The actions are
+// scheduled whether or not the package has Registry rows.
+func TestRegistryActionSequenceRoundTrip(t *testing.T) {
+	for name, withRegistry := range map[string]bool{"files only": false, "with registry values": true} {
+		t.Run(name, func(t *testing.T) {
+			b := NewPackage().
+				WithProductCode("{12345678-1234-1234-1234-123456789ABC}").
+				WithProductName("P5 Registry").
+				WithManufacturer("go-msix").
+				WithVersion("1.0.0")
+			want := map[string]int16{
+				"RemoveRegistryValues": 2600,
+				"WriteRegistryValues":  5000,
+				"BeforeRemove":         2599,
+				"AfterRemove":          2601,
+				"BeforeWrite":          4999,
+				"AfterWrite":           5001,
+				// no longer after the registry values are written
+				"AfterShortcuts": 4501,
+				"At2800":         2800,
+				"At4800":         4800,
+			}
+			ies := InstallExecuteSequence
+			ca := func(id string) CustomActionBuilder { return b.CustomAction(id).SetProperty(id, "1") }
+			ca("BeforeRemove").ScheduleBefore(ies, "RemoveRegistryValues", "")
+			ca("AfterRemove").ScheduleAfter(ies, "RemoveRegistryValues", "")
+			ca("BeforeWrite").ScheduleBefore(ies, "WriteRegistryValues", "")
+			ca("AfterWrite").ScheduleAfter(ies, "WriteRegistryValues", "")
+			ca("AfterShortcuts").ScheduleAfter(ies, "CreateShortcuts", "")
+			ca("At2800").ScheduleAt(ies, 2800, "")
+			ca("At4800").ScheduleAt(ies, 4800, "")
+
+			c := b.RootDirectory("INSTALLFOLDER", "App").Component("Main").AssociateToFeature("F")
+			c.WithFile("a.exe", FileSourceFromBytes([]byte("MZ")))
+			if withRegistry {
+				c.WithRegistry(RegistryRootHKLM, `Software\App`, "a", "b")
+			}
+			b.Feature("F").WithLevel(1)
+
+			pkg, err := b.Build()
+			require.NoError(t, err)
+			var buf bytes.Buffer
+			require.NoError(t, pkg.WriteMSI(&buf))
+			db, err := readMSIDatabase(bytes.NewReader(buf.Bytes()))
+			require.NoError(t, err)
+			require.NoError(t, db.validate())
+			for action, sequence := range want {
+				assert.Equal(t, sequence, p5SeqOf(t, db, "InstallExecuteSequence", action), action)
+			}
+		})
+	}
 }
