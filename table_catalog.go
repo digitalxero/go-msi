@@ -469,8 +469,8 @@ var msiTableCatalog = []msiCatalogTableDef{
 		name: "Environment",
 		columns: []msiCatalogColumn{
 			{name: "Environment", position: 1, colType: msiColIdentifier, width: 72, key: true, category: "Identifier"},
-			{name: "Name", position: 2, colType: msiColText, width: 255, category: "Text"},
-			{name: "Value", position: 3, colType: msiColText, width: 255, nullable: true, category: "Text"},
+			{name: "Name", position: 2, colType: msiColText, width: 255, localizable: true, category: "Text"},
+			{name: "Value", position: 3, colType: msiColFormatted, width: 255, nullable: true, localizable: true, category: "Formatted"},
 			{name: "Component_", position: 4, colType: msiColIdentifier, width: 72, category: "Identifier", keyTable: "Component", keyColumn: msiCatInt16(1)},
 		},
 	},

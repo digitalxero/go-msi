@@ -166,3 +166,18 @@ used only for validation: shipped/installed names are never uppercased. Differen
 errors, affected fixtures, control/audit failures and native execution failures
 still fail the job. This records the raw SDK limitation without treating its
 internal error as a successful check or suppressing collision validation.
+
+## Environment variables
+
+`ComponentBuilder` gained the method `WithEnvironment`. Code that calls the builder
+is not affected, but an independent implementation or mock of that interface must
+add the method. The `Environment.Name` and `Environment.Value` columns are now
+localizable, and `Value` is `Formatted`, as in the Windows Installer schema.
+Packages without environment entries are unchanged.
+
+`scripts/verify_environment_windows.ps1`, part of the `windows-compatibility` job,
+validates two packages with Darice and has Windows Installer install, upgrade,
+repair and remove them. It sets, appends to and prepends to machine variables that
+already exist, appends to `PATH`, and checks that uninstall restores them. Windows
+Installer may drop a trailing `;` from the original `PATH`. The script changes
+machine variables and restores them, so run it only on a disposable machine.
