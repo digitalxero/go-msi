@@ -97,6 +97,34 @@ Check the dependencies of custom actions in `InstallExecuteSequence`:
 - Actions placed before or after `RemoveRegistryValues` or `WriteRegistryValues`
   move with them, so their order against the other standard actions changes.
 
+## Component and directory bitness
+
+`WriteMSI` rejects a component whose bitness differs from that of its directory,
+in both directions, as Microsoft's
+[ICE80](https://learn.microsoft.com/en-us/windows/win32/msi/ice80) does. A
+directory takes the bitness of its nearest standard ancestor among the 32-bit and
+64-bit Program Files, Common Files and System folders. TARGETDIR and directories
+with no such ancestor are neutral. `Build` runs no ICE validation. Earlier
+releases reported only a 64-bit component placed directly in a 32-bit standard
+directory, so packages they wrote can now fail with default settings.
+`WithSkipValidation` still writes them.
+
+To fix such a package, move the component to a directory of its own bitness, or
+to a neutral one. Changing the 64-bit attribute of an existing registry component
+also changes the registry view it writes to, so it is not an equivalent fix; see
+[64-bit packages](https://learn.microsoft.com/en-us/windows/win32/msi/using-64-bit-windows-installer-packages).
+
+nFPM `main` (145586e) puts a 32-bit registry component below the 64-bit install
+directory in 64-bit per-machine packages. It needs
+[goreleaser/nfpm#1205](https://github.com/goreleaser/nfpm/pull/1205), which moves
+that component out of the 64-bit directory tree and keeps its registry view,
+before it moves to a go-msi release with this check.
+
+`scripts/verify_ice80_windows.ps1` writes six packages with
+`WithSkipValidation`: both mismatch directions at two depths, and one matching
+control of each bitness. For each, the native rule and Darice must report the
+expected number of ICE80 errors, and Darice must report no other error.
+
 ## Package identity and Windows destination names
 
 `WriteMSI` derives PackageCode from a versioned SHA-256 manifest of the complete
