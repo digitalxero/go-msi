@@ -20,12 +20,14 @@ function Get-FolderMarkers([int]$Version) {
   $path = Join-Path $Fixture "folders-$Scope-v$Version.msi"
   $database = $installer.OpenDatabase($path, 0)
   $view = $database.OpenView('SELECT `ComponentId` FROM `Component`')
-  $view.Execute()
+  # Windows PowerShell can emit COM method results into the pipeline.
+  # Only the ComponentId from each fetched row belongs in the marker list.
+  [void]$view.Execute()
   while ($record = $view.Fetch()) {
-    $record.StringData(1)
+    [string]$record.StringData(1)
     [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($record)
   }
-  $view.Close()
+  [void]$view.Close()
   [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($view)
   [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($database)
 }
@@ -71,8 +73,13 @@ if ((Test-Path -LiteralPath $root) -or @($installer.RelatedProducts($manifest.up
 try {
   # Simulate an empty folder already present after a profile was copied.
   if ($Scope -eq 'user') {
-    $markers = @{ 1 = @(Get-FolderMarkers 1); 2 = @(Get-FolderMarkers 2) }
-    if ($markers[1].Count -ne 3 -or $markers[2].Count -ne 3) { throw 'Expected three user folder owners per version' }
+    $markers = @{}
+    foreach ($version in 1, 2) {
+      $markers[$version] = @(Get-FolderMarkers $version)
+      if ($markers[$version].Count -ne 3) {
+        throw "Expected three user folder owners in v$version, got $($markers[$version].Count)"
+      }
+    }
     [IO.Directory]::CreateDirectory($retired) | Out-Null
   }
   Invoke-FolderMSI 1 'install'
