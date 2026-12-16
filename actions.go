@@ -22,6 +22,7 @@ func hasUpgradeRows(p *msiPackage) bool        { return len(p.upgradeEntries) > 
 func hasServiceInstallRows(p *msiPackage) bool { return len(p.serviceInstallEntries) > 0 }
 func hasServiceControlRows(p *msiPackage) bool { return len(p.serviceControlEntries) > 0 }
 func hasEnvironmentRows(p *msiPackage) bool    { return len(p.environmentEntries) > 0 }
+func hasCreateFolderRows(p *msiPackage) bool   { return len(p.createFolders) > 0 }
 func hasAppSearchRows(p *msiPackage) bool      { return len(p.appSearchEntries) > 0 }
 func hasLaunchConditionRows(p *msiPackage) bool {
 	return len(p.launchConditions) > 0
@@ -56,6 +57,8 @@ var msiConditionalActions = []conditionalAction{
 	{msiInstallExecSeqTableName, "StopServices", "VersionNT", 1900, hasServiceControlRows},
 	{msiInstallExecSeqTableName, "DeleteServices", "VersionNT", 2000, hasServiceControlRows},
 	{msiInstallExecSeqTableName, "RemoveEnvironmentStrings", "", 3300, hasEnvironmentRows},
+	{msiInstallExecSeqTableName, "RemoveFolders", "", 3600, hasCreateFolderRows},
+	{msiInstallExecSeqTableName, "CreateFolders", "", 3700, hasCreateFolderRows},
 	{msiInstallExecSeqTableName, "WriteEnvironmentStrings", "", 5200, hasEnvironmentRows},
 	{msiInstallExecSeqTableName, "InstallServices", "VersionNT", 5800, hasServiceInstallRows},
 	{msiInstallExecSeqTableName, "StartServices", "VersionNT", 5900, hasServiceControlRows},

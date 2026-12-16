@@ -195,6 +195,51 @@ errors, affected fixtures, control/audit failures and native execution failures
 still fail the job. This records the raw SDK limitation without treating its
 internal error as a successful check or suppressing collision validation.
 
+## Empty directories
+
+`msi.CreateFolder(directory, componentID)` accepts a directory from
+`msi.NewPackage()` and returns a `ComponentBuilder` and an error. Existing
+builder interfaces, mocks and file-only output are unchanged. Repeating the
+same directory and component pair reopens the owner. A second owner or an ID
+already used for another resource is an error. The target must be a custom
+directory under `TARGETDIR`, such as `INSTALLFOLDER` or a named child.
+
+Associate the component with a feature and leave its key path unset.
+Use separate components for files in the directory.
+Use `WithGUID` or `WithAttributes` for explicit component
+identity or bitness. By default the GUID depends on the UpgradeCode
+(ProductCode if absent), platform, install scope and case-insensitive target
+path. Version, declaration order, short aliases and source names do not enter
+that identity. Changing a runtime directory property still requires the author
+to supply or restore the location during maintenance and upgrades.
+
+Each declared folder adds one [CreateFolder](https://learn.microsoft.com/en-us/windows/win32/msi/createfolder-table)
+row. Only packages using this API schedule `RemoveFolders` at 3600 and
+`CreateFolders` at 3700 in `InstallExecuteSequence`. Schedule custom actions
+relative to those names if they depend on the folder.
+
+- Machine folders use the directory itself as the component key path
+  ([ICE18](https://learn.microsoft.com/en-us/windows/win32/msi/ice18)).
+- Per-user installations and folders under user-profile roots such as
+  `LocalAppDataFolder` use a DWORD value of 1 named by the component GUID in
+  `HKCU\Software\go-msi\Folders` ([ICE38](https://learn.microsoft.com/en-us/windows/win32/msi/ice38)).
+  A missing folder alone does not remove that value. Use an explicit repair
+  such as `msiexec /i MyApp.msi REINSTALL=ALL REINSTALLMODE=amus`.
+- Profile cleanup also covers an existing empty directory, as in a copied
+  profile ([ICE64](https://learn.microsoft.com/en-us/windows/win32/msi/ice64)).
+  Each custom directory on that path can be removed when empty, including
+  implicit parents. Only explicitly declared folders are owned by
+  `CreateFolder`. Standard Windows folders are excluded. The
+  [RemoveFile](https://learn.microsoft.com/en-us/windows/win32/msi/removefile-table)
+  rows use a null `FileName` and `InstallMode=2` for uninstall only.
+
+Run `go run ./internal/createfolderfixture <output-directory>` to generate the
+two fileless versions for each scope. `task verify-msi` checks their table
+layout with msitools. The Windows regression harness runs Darice on all four
+packages and invokes `scripts/verify_createfolder_windows.ps1` for both the
+machine and a standard account. It checks install, forced repair after deleting
+a leaf, major upgrade, uninstall, HKCU key paths and preservation of user content.
+
 ## Environment variables
 
 `ComponentBuilder` gained the method `WithEnvironment`. Code that calls the builder

@@ -1,4 +1,5 @@
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'ice_reports.ps1')
 $fixture = Join-Path $env:COMPATIBILITY_OUTPUT 'regressions'
 New-Item -ItemType Directory -Force $fixture | Out-Null
 Start-Transcript -Path (Join-Path $fixture 'native-proof.log') -Force
@@ -65,6 +66,25 @@ try {
   if (Test-Path (Join-Path $target 'app.exe')) { throw 'Machine executable remains' }
   Write-Host 'EXPLICIT_DOWNGRADE_AND_UNICODE_INSTALL_REMOVE_OK'
 
+  # Validate all four fileless packages before running the two installation
+  # contexts. The user pair runs under the standard account provisioned below.
+  go run ./internal/createfolderfixture $fixture
+  if ($LASTEXITCODE -ne 0) { throw 'CreateFolder fixture generator failed' }
+  foreach ($scope in @('machine', 'user')) {
+    foreach ($version in @(1, 2)) {
+      $package = Join-Path $fixture "folders-$scope-v$version.msi"
+      $iceLog = Join-Path $fixture "folders-$scope-v$version-ice.log"
+      & $env:UPB_MSIVAL2 $package $env:UPB_DARICE_CUB -f -l $iceLog
+      if ($LASTEXITCODE -ne 0 -or -not (Test-Path $iceLog)) { throw "Darice validation failed for $package" }
+      $report = Read-IceReport $iceLog
+      if ($report -match '(?im)(\bICE\d+\b[^\r\n]*\bError\b|\bError\b[^\r\n]*\bICE\d+\b|ICE Internal Error)' -or
+          $report -match '(?im)\bICE(18|38|64)\b[^\r\n]*\bWarning\b') {
+        throw "ICE errors or folder warnings for $package, see $iceLog"
+      }
+    }
+  }
+  & "$PSScriptRoot\verify_createfolder_windows.ps1" -Fixture $fixture -Scope machine
+
   # Windows Server defaults block unmanaged, non-elevated MSI installs.
   # Configure this disposable hosted runner to allow ordinary per-user installs;
   # this does not enable elevation or grant the test account extra rights.
@@ -88,6 +108,7 @@ try {
   $userFixture = Join-Path $env:PUBLIC ('msi-user-' + [guid]::NewGuid())
   New-Item -ItemType Directory $userFixture | Out-Null
   Copy-Item "$fixture\user.msi", "$fixture\user.exe", "$fixture\manifest.json", "$PSScriptRoot\verify_regressions_user.ps1" $userFixture
+  Copy-Item "$fixture\folders-user-*.msi", "$fixture\folders-user.json", "$PSScriptRoot\verify_createfolder_windows.ps1" $userFixture
   $password = ConvertTo-SecureString ('Msi!9a' + [guid]::NewGuid().ToString('N')) -AsPlainText -Force
   New-LocalUser -Name $userName -Password $password -AccountNeverExpires | Out-Null
   $createdUser = $true
@@ -105,6 +126,7 @@ try {
     throw "Non-admin proof process failed: $($process.ExitCode)"
   }
   if ((Get-Content "$fixture\user-proof.log" -Raw) -notmatch 'STANDARD_USER_INSTALL_REMOVE_OK') { throw 'Non-admin success receipt missing' }
+  if ((Get-Content "$fixture\user-proof.log" -Raw) -notmatch 'GO_MSI_CREATEFOLDER_NATIVE_OK scope=user') { throw 'Non-admin folder receipt missing' }
   Write-Host 'GO_MSI_UPSTREAM_REGRESSIONS_OK'
 } finally {
   if ($createdUser) { Remove-LocalUser -Name $userName }

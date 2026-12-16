@@ -47,6 +47,40 @@ func ExampleNewPackage() {
 	// Output: valid MSI: true
 }
 
+// Install a nested directory even though the package has no files.
+func ExampleCreateFolder() {
+	b := msi.NewPackage().WithProductName("My App").WithManufacturer("My Company").
+		WithVersion("1.0.0").WithProductCode("{12345678-1234-1234-1234-123456789ABC}").
+		WithUpgradeCode("{ABCDEF01-2345-6789-ABCD-EF0123456789}").InstallToProgramFiles()
+	b.Feature("MainFeature").WithTitle("Main Feature").WithLevel(1)
+	cache := b.RootDirectory("INSTALLFOLDER", "My App").
+		Subdirectory("DataDir", "data").Subdirectory("CacheDir", "cache")
+	folder, err := msi.CreateFolder(cache, "CacheFolder")
+	if err != nil {
+		log.Fatal(err)
+	}
+	folder.AssociateToFeature("MainFeature")
+
+	pkg, err := b.Build()
+	if err != nil {
+		log.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if err := pkg.WriteMSI(&buf); err != nil {
+		log.Fatal(err)
+	}
+	db, err := msi.Open(bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		log.Fatal(err)
+	}
+	rows, err := db.Table("CreateFolder")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(rows[0]["Directory_"], rows[0]["Component_"])
+	// Output: CacheDir CacheFolder
+}
+
 // Set "Start in" to the install root when the executable lives in a subdirectory.
 // Omitting WorkingDirectory (or passing "") would instead use BINDIR, the owning
 // component's directory. InDirectory only controls where the shortcut is placed.

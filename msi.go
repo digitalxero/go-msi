@@ -192,7 +192,8 @@ type Package interface {
 
 // DirectoryBuilder allows declaration of directory hierarchy (parent links
 // become Directory.Parent and DefaultDir with 8.3 handling) and attachment of
-// components (and therefore files) to a specific directory.
+// components to a specific directory. Use [CreateFolder] to install a
+// directory even when it has no files.
 type DirectoryBuilder interface {
 	// WithDefaultDir overrides the DefaultDir for this directory (the value
 	// that appears in the Directory table and receives short|long treatment).
@@ -227,8 +228,8 @@ type ComponentBuilder interface {
 	// braced GUID or empty to let the compiler derive a stable v5 GUID).
 	WithGUID(guid string) ComponentBuilder
 
-	// WithKeyPath sets the KeyPath cell (typically a File primary key string
-	// or nil for CreateFolder-style components in later phases).
+	// WithKeyPath sets the KeyPath cell (typically a File primary key string).
+	// A nil value restores the default. Use [CreateFolder] for an empty folder.
 	WithKeyPath(keyPath any) ComponentBuilder
 
 	// WithAttributes sets the Component.Attributes bitfield (e.g. msidbComponentAttributes64Bit).
@@ -370,9 +371,10 @@ type msiPackage struct {
 	props map[string]string
 
 	// model (populated by builders, consumed by compileMSIPackage)
-	dirEntries  map[string]*dirEntry
-	compEntries map[string]*compEntry
-	featEntries map[string]*featEntry
+	dirEntries    map[string]*dirEntry
+	compEntries   map[string]*compEntry
+	featEntries   map[string]*featEntry
+	createFolders map[string]string // Directory -> owning Component
 
 	// P3 tables (Registry/Shortcut/Icon/Binary), emitted by compileMSIPackage.
 	registryEntries []registryEntry

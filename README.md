@@ -162,6 +162,46 @@ ICE validation runs by default on `Build()`/`WriteMSI()`; error-severity finding
 fail the build (`WithSkipValidation()` is the escape hatch). Use
 `msi.NewValidator().WithAllICEs().Build()` for explicit runs.
 
+### Installing an empty directory
+
+Use `msi.CreateFolder` on the leaf that must exist even without files.
+To install `My App\data\cache` with the main feature, add this to the
+example above before `b.Build()`.
+
+```go
+cache := b.Directory("INSTALLFOLDER").
+	Subdirectory("DataDir", "data").
+	Subdirectory("CacheDir", "cache")
+folder, err := msi.CreateFolder(cache, "CacheFolder")
+if err != nil {
+	panic(err)
+}
+folder.AssociateToFeature("MainFeature")
+```
+
+Give each folder its own component ID and keep it stable across versions.
+Declare the feature with `b.Feature` as usual. Files in the same directory
+belong to separate components. Plain directory declarations and `AddTree`
+continue to describe paths without requesting empty folders.
+
+Windows Installer creates missing parents and can recreate a deleted leaf
+during repair. [Uninstall](https://learn.microsoft.com/en-us/windows/win32/msi/removefolders-action)
+removes empty declared folders and leaves user files and subdirectories intact.
+
+For a per-user install, omit `InstallToProgramFiles()` and set up a writable
+install root before adding any files or folders.
+
+```go
+b.WithAllUsers(false)
+b.Directory("TARGETDIR").
+	Subdirectory("LocalAppDataFolder", ".").
+	Subdirectory("INSTALLFOLDER", "My App")
+```
+
+Per-user folders use an HKCU value named for the component GUID as their
+key path. See [folder ownership and cleanup](COMPATIBILITY.md#empty-directories)
+for the exact registry and removal behavior.
+
 ### Executable file versions
 
 When writing an MSI, go-msi reads `VS_FIXEDFILEINFO` from PE32/PE32+ payloads
