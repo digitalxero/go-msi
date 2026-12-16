@@ -60,6 +60,7 @@ try {
   if (Test-Path $executable) { throw 'Per-user executable remains after removal' }
   if (Get-ItemProperty 'HKCU:\Software\GoMSIRegression' -Name Installed -ErrorAction SilentlyContinue) { throw 'HKCU resource remains' }
   Write-Host "STANDARD_USER_INSTALL_REMOVE_OK sid=$($identity.User.Value) NoImpersonateSid=$(Get-Content $marker -Raw)"
+  & "$PSScriptRoot\verify_createfolder_windows.ps1" -Fixture $Fixture -Scope user
 } catch {
   Write-Host ($_ | Out-String)
   throw

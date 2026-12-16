@@ -9,6 +9,7 @@ import (
 	"io"
 	"sort"
 	"strconv"
+	"strings"
 )
 
 // compileMSIPackage is the bridge from the public declarative model
@@ -123,6 +124,9 @@ func compileMSIPackage(p *msiPackage) (msiDatabase, error) {
 	// InstallToProgramFiles. A caller that declared INSTALLFOLDER's parent
 	// itself keeps it either way.
 	ensureRootDirectories(p, "INSTALLFOLDER", msiSanitizeDirName(p.productName), p.installRootParent())
+	if hasCreateFolderRows(p) && p.dirEntries["TARGETDIR"].parent != "" {
+		return nil, fmt.Errorf("msi compile: CreateFolder requires TARGETDIR to be the root directory")
+	}
 
 	// Ensure any directory referenced by a shortcut exists before the Directory
 	// table is emitted. Standard Windows Installer directories (ProgramMenuFolder,
@@ -245,7 +249,8 @@ func compileMSIPackage(p *msiPackage) (msiDatabase, error) {
 	var physicalDir func(string) string
 	physicalDir = func(id string) string {
 		e := p.dirEntries[id]
-		if e != nil && e.parent != "" && !msiStandardDirectories[id] {
+		standard := msiStandardDirectories[id] || (hasCreateFolderRows(p) && isProfileFolder(id))
+		if e != nil && e.parent != "" && !standard {
 			target, _, _, _ := directoryNameParts(e.defaultDir)
 			if target == "." {
 				return physicalDir(e.parent)
@@ -267,8 +272,14 @@ func compileMSIPackage(p *msiPackage) (msiDatabase, error) {
 			return nil, err
 		}
 		if target != "." {
-			if err := targetNamer(e.parent).reserve(target); err != nil {
+			n := targetNamer(e.parent)
+			if err := n.reserve(target); err != nil {
 				return nil, fmt.Errorf("msi compile: Directory %s DefaultDir %q: %w", id, dd, err)
+			}
+			// An explicitly paired folder can have two valid 8.3 names.
+			// Keep generated file aliases clear of both on the opt-in path.
+			if _, long, paired := strings.Cut(target, "|"); paired && hasCreateFolderRows(p) && msiIsValidShortName(long) {
+				n.used[strings.ToUpper(long)] = struct{}{}
 			}
 		}
 		if hasSource && source != "." {
@@ -343,8 +354,9 @@ func compileMSIPackage(p *msiPackage) (msiDatabase, error) {
 	}
 
 	// P3: emit Registry tables if populated (before comps so AsKeyPath can set keyPath on compEntry).
-	if len(p.registryEntries) > 0 {
-		regTbl := createMSITableFromCatalog("Registry")
+	var folders map[string]folderComponent
+	if len(p.registryEntries) > 0 || hasCreateFolderRows(p) {
+		regTbl := createMSIRegistryTable()
 		for i, e := range p.registryEntries {
 			regID := fmt.Sprintf("reg%02d_%s", i, sanitizeIDSegment(e.component))
 			val := encodeRegistryValue(e.value)
@@ -365,7 +377,16 @@ func compileMSIPackage(p *msiPackage) (msiDatabase, error) {
 				c.keyPath = regID
 			}
 		}
-		db.WithTable(regTbl)
+		if hasCreateFolderRows(p) {
+			var err error
+			folders, err = compileCreateFolders(p, db, regTbl)
+			if err != nil {
+				return nil, err
+			}
+		}
+		if len(regTbl.rows()) > 0 {
+			db.WithTable(regTbl)
+		}
 	}
 
 	if len(p.environmentEntries) > 0 {
@@ -422,7 +443,8 @@ func compileMSIPackage(p *msiPackage) (msiDatabase, error) {
 	hasFiles := false
 	for _, cid := range compNames {
 		e := p.compEntries[cid]
-		g := e.guid
+		folder := folders[cid]
+		g := cmp.Or(e.guid, folder.guid)
 		if g == "" {
 			// The Windows Installer component rules require a component's GUID
 			// to stay the same for as long as it installs the same resource to
@@ -444,6 +466,9 @@ func compileMSIPackage(p *msiPackage) (msiDatabase, error) {
 			}
 		}
 		kp := e.keyPath
+		if folder.registryID != "" {
+			kp = folder.registryID
+		}
 		if kp == nil && len(e.files) > 0 {
 			first := e.files[0]
 			logical := e.dirID + "/" + first.name
@@ -460,7 +485,7 @@ func compileMSIPackage(p *msiPackage) (msiDatabase, error) {
 		// RegistryKeyPath bit is set; without it Windows Installer looks the
 		// value up in the File table. The bit is a consequence of AsKeyPath,
 		// not a caller preference, so it is added even to explicit attributes.
-		if e.asKeyPathRegistry && kp != nil {
+		if (e.asKeyPathRegistry && kp != nil) || folder.registryID != "" {
 			attrs |= msidbComponentAttributesRegistryKeyPath
 		}
 		db.WithComponent(cid, g, e.dirID, attrs, kp)

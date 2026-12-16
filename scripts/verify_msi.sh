@@ -161,6 +161,33 @@ RUN msiinfo export rawsearch/v1.msi Signature > "$WORK/rawsearch-signature.idt"
 grep -qP '^Signature\tFileName\tMinVersion\tMaxVersion\tMinSize\tMaxSize\tMinDate\tMaxDate\tLanguages\r?$' "$WORK/rawsearch-signature.idt" \
     || fail "raw Signature table schema differs"
 
+# Check the on-disk column order and composite key independently of go-msi's
+# own catalog. Both versions are fileless in either install scope.
+echo "==> explicit empty folders"
+(cd "$ROOT" && go run ./internal/createfolderfixture "$WORK/folders")
+for fixture in machine-v1 machine-v2 user-v1 user-v2; do
+    dump="$WORK/folders/$fixture"
+    mkdir -p "$dump"
+    RUN sh -c "cd folders/$fixture && msidump ../folders-$fixture.msi >/dev/null"
+    grep -qP '^CreateFolder\tDirectory_\tComponent_\r?$' "$dump/CreateFolder.idt" || fail "CreateFolder keys"
+    grep -qP '^s72\ts72\r?$' "$dump/CreateFolder.idt" || fail "CreateFolder column types"
+    for key in Directory Component; do
+        grep -qP "^CreateFolder\t${key}_\tN\t+$key\t1\tIdentifier\t" "$dump/_Validation.idt" || fail "CreateFolder $key reference"
+    done
+    grep -qP '^Cache\tFolderCache\r?$' "$dump/CreateFolder.idt" || fail "CreateFolder owner"
+    grep -qP '^Main\tFolderCache\r?$' "$dump/FeatureComponents.idt" || fail "folder feature"
+    grep -qP '^RemoveFolders\t\t3600\r?$' "$dump/InstallExecuteSequence.idt" || fail "RemoveFolders sequence"
+    grep -qP '^CreateFolders\t\t3700\r?$' "$dump/InstallExecuteSequence.idt" || fail "CreateFolders sequence"
+    for table in File Media; do
+        [ "$(wc -l < "$dump/$table.idt")" -eq 3 ] || fail "fileless package has $table rows"
+    done
+    if [[ "$fixture" == user-* ]]; then
+        grep -qP '^s72\ts72\tL255\ts72\ti2\r?$' "$dump/RemoveFile.idt" || fail "RemoveFile column types"
+        grep -qP '^RemoveFile\tFileName\tY\t+WildCardFilename\t' "$dump/_Validation.idt" || fail "RemoveFile.FileName category"
+        grep -qP '^\S+\tFolderCache\t\tCache\t2\r?$' "$dump/RemoveFile.idt" || fail "empty-only profile cleanup"
+    fi
+done
+
 # ---------------------------------------------------------------------------
 # P9 multi-language + embedded transform cross-check. genmsi-new sets the primary
 # language to en-US (1033) and embeds a German (1031) language transform, so the
