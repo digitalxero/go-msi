@@ -25,7 +25,7 @@ type msiDatabaseBuilder interface {
 	WithStandardProperties(productName, productVersion, manufacturer, productCode string) msiDatabaseBuilder
 	WithProperties(props map[string]string) msiDatabaseBuilder
 	WithDirectory(name, parentName, defaultDir string) msiDatabaseBuilder
-	WithComponent(name, guid, directory string, attributes int16, keyPath any) msiDatabaseBuilder
+	WithComponent(name, guid, directory string, attributes int16, condition string, keyPath any) msiDatabaseBuilder
 	WithFileSource(component, fileID, fileName string, src FileSource, version string, sequence int16) msiDatabaseBuilder
 	withFileMetadata(component, fileID, fileName string, src FileSource, version, language string, sequence int16) msiDatabaseBuilder
 	WithFeature(name, title, description string, display, level int16) msiDatabaseBuilder
@@ -125,13 +125,17 @@ func (d *msiDB) WithDirectory(name, parentName, defaultDir string) msiDatabaseBu
 	return d
 }
 
-func (d *msiDB) WithComponent(name, guid, directory string, attributes int16, keyPath any) msiDatabaseBuilder {
+func (d *msiDB) WithComponent(name, guid, directory string, attributes int16, condition string, keyPath any) msiDatabaseBuilder {
 	t := d.table(msiCompTableName, createMSIComponentTable)
 	var g any
 	if guid != "" {
 		g = guid
 	}
-	d.addRow(t, name, g, directory, attributes, nil, keyPath)
+	var expr any
+	if condition != "" {
+		expr = condition
+	}
+	d.addRow(t, name, g, directory, attributes, expr, keyPath)
 	return d
 }
 

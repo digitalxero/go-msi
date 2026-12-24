@@ -152,7 +152,7 @@ func buildRTExpectedDB(t *testing.T) msiDatabase {
 	// ProductCode; the default platform (x64) is always part of the seed.
 	componentGUID, err := msiGUIDv5(msiPackageNamespaceGUID, "component|"+cfg.ProductCode+"|x64|INSTALLFOLDER|MainComponent")
 	require.NoError(t, err)
-	db.WithComponent("MainComponent", componentGUID, "INSTALLFOLDER", msidbComponentAttributes64bit, staged[0].id)
+	db.WithComponent("MainComponent", componentGUID, "INSTALLFOLDER", msidbComponentAttributes64bit, "", staged[0].id)
 	db.WithFeature("MainFeature", "Main Feature", "", 2, 1)
 	db.AssociateComponentToFeature("MainFeature", "MainComponent")
 

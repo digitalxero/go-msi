@@ -24,16 +24,31 @@ func main() {
 	b := msi.NewPackage().WithProductName(directory).WithManufacturer("go-msi").WithVersion("1.0.0").
 		WithProductCode(code).WithUpgradeCode("{9E4A7B12-3C58-4D96-A0F1-6B2D8C5E70FF}").
 		WithPlatform(msi.Platform_Intel).WithAllUsers(false)
-	root := b.Directory("TARGETDIR").Subdirectory("LocalAppDataFolder", ".").Subdirectory("APPDIR", directory)
+	vendor := b.Directory("TARGETDIR").Subdirectory("LocalAppDataFolder", ".").
+		Subdirectory("LocalProgramsFolder", "Programs").Subdirectory("VendorDir", directory)
+	root := vendor.Subdirectory("INSTALLFOLDER", "Product")
 	root.Subdirectory("EMPTYDIR", "empty")
 	root.Subdirectory("KEPTDIR", "kept")
 	// a component in the user profile needs an HKCU key path (ICE38)
 	component := root.Component("Payload").WithAttributes(0x4).AssociateToFeature("Main")
 	component.WithFile("payload.txt", msi.FileSourceFromBytes([]byte("payload")))
-	component.RegistryKey(msi.RegistryRootHKCU, `Software\GoMSIRemoveFolder`).Value("Installed", "1").AsKeyPath()
+	const key = `Software\GoMSIRemoveFolder`
+	component.RegistryKey(msi.RegistryRootHKCU, key).Value("Location", "[INSTALLFOLDER]").AsKeyPath()
+	b.WithProperty("SecureCustomProperties", "INSTALLFOLDER;SAVED_PATH")
+	b.Search("SAVED_PATH").InRegistry(msi.RegistryRootHKCU, key, "Location").AsRawValue()
+	for _, seq := range []msi.SequenceTable{msi.InstallUISequence, msi.InstallExecuteSequence} {
+		b.CustomAction("RestoreLocation"+string(seq)).SetProperty("INSTALLFOLDER", "[SAVED_PATH]").
+			ScheduleAfter(seq, "AppSearch", "SAVED_PATH AND NOT INSTALLFOLDER")
+		b.CustomAction("DefaultLocation"+string(seq)).SetProperty("DefaultPath", `[LocalAppDataFolder]Programs\`+directory+`\Product\`).
+			ScheduleBefore(seq, "CostInitialize", "1")
+	}
 	// children first, so that their parent is empty when its turn comes
 	component.WithRemoveFolder("EMPTYDIR").WithRemoveFolder("KEPTDIR").
-		WithRemoveFolder("APPDIR")
+		WithRemoveFolder("INSTALLFOLDER")
+	// Only install the parent cleanup marker when using the default tree.
+	cleanup := vendor.Component("ParentCleanup").AssociateToFeature("Main").WithRemoveFolder("VendorDir")
+	cleanup.RegistryKey(msi.RegistryRootHKCU, key).Value("DefaultParent", "1").AsKeyPath()
+	must(msi.SetComponentCondition(cleanup, "NOT INSTALLFOLDER OR INSTALLFOLDER ~= DefaultPath"))
 	b.Feature("Main").WithTitle("Main").WithLevel(1)
 	pkg, err := b.Build()
 	must(err)
