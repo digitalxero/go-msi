@@ -46,7 +46,9 @@ func main() {
 	component.WithRemoveFolder("EMPTYDIR").WithRemoveFolder("KEPTDIR").
 		WithRemoveFolder("INSTALLFOLDER")
 	// Only install the parent cleanup marker when using the default tree.
-	cleanup := vendor.Component("ParentCleanup").AssociateToFeature("Main").WithRemoveFolder("VendorDir")
+	// Programs is also a custom profile directory in this tree (ICE64).
+	cleanup := vendor.Component("ParentCleanup").AssociateToFeature("Main").
+		WithRemoveFolder("VendorDir").WithRemoveFolder("LocalProgramsFolder")
 	cleanup.RegistryKey(msi.RegistryRootHKCU, key).Value("DefaultParent", "1").AsKeyPath()
 	must(msi.SetComponentCondition(cleanup, "NOT INSTALLFOLDER OR INSTALLFOLDER ~= DefaultPath"))
 	b.Feature("Main").WithTitle("Main").WithLevel(1)

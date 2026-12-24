@@ -311,7 +311,7 @@ payload.WithRemoveFolder("ChildDir").WithRemoveFolder("INSTALLFOLDER")
 cleanup := vendor.Component("ParentCleanup").AssociateToFeature("Main")
 cleanup.RegistryKey(msi.RegistryRootHKCU, `Software\Vendor\Product`).
     Value("DefaultParent", "1").AsKeyPath()
-cleanup.WithRemoveFolder("VendorDir")
+cleanup.WithRemoveFolder("VendorDir").WithRemoveFolder("LocalProgramsFolder")
 if err := msi.SetComponentCondition(cleanup, "NOT INSTALLFOLDER OR INSTALLFOLDER ~= DefaultPath"); err != nil {
     return err
 }
@@ -320,8 +320,9 @@ if err := msi.SetComponentCondition(cleanup, "NOT INSTALLFOLDER OR INSTALLFOLDER
 Here `DefaultPath` is a property set to the full default product path, including
 the trailing backslash, before costing. Restore any saved override before
 costing too. The condition controls installation of the whole component.
-The parent directory ID stays in `RemoveFile` for ICE64. List children before
-parents and keep shared system folders out of cleanup. See the
+Both custom parent IDs stay in `RemoveFile` for ICE64. Here `LocalProgramsFolder`
+is an authored `Programs` child of `LocalAppDataFolder`. A default uninstall
+can remove it if empty. Stop before the standard `LocalAppDataFolder` itself. See the
 [working fixture](internal/removefolderfixture/main.go) for both sequences.
 
 ### Target platform
