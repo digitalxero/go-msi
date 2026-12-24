@@ -383,7 +383,7 @@ func TestICE07_MediaCoverage_Golden(t *testing.T) {
 	db := newMSIDatabaseBuilder()
 	db.WithStandardProperties("X", "1.0.0", "Y", "{12345678-1234-1234-1234-123456789ABC}")
 	db.WithDirectory("TARGETDIR", "", "SourceDir")
-	db.WithComponent("Main", "{11111111-2222-3333-4444-555555555555}", "TARGETDIR", 0, "fil1")
+	db.WithComponent("Main", "{11111111-2222-3333-4444-555555555555}", "TARGETDIR", 0, "", "fil1")
 	db.WithFileSource("Main", "fil1", "a.txt", FileSourceFromBytes([]byte("x")), "", int16(1))
 	db.WithFileSource("Main", "fil2", "b.txt", FileSourceFromBytes([]byte("y")), "", int16(5)) // seq 5
 	db.WithMedia(1, 1, "#cab1.cab")                                                            // covers only seq 1

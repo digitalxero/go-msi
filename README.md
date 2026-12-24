@@ -300,7 +300,30 @@ user profile must also be listed in the `RemoveFile` table
 component.WithRemoveFolder("INSTALLFOLDER")
 ```
 
-The folder is removed, only if empty, when the component is removed.
+Windows Installer removes the folder only if it is empty when the component
+is removed. Redirecting `INSTALLFOLDER` moves its descendants but leaves its
+parents at their default paths. Keep cleanup for the resolved install folder
+and its children on the payload component. Give default parents their own
+component with an HKCU key path for per-user installs.
+
+```go
+payload.WithRemoveFolder("ChildDir").WithRemoveFolder("INSTALLFOLDER")
+cleanup := vendor.Component("ParentCleanup").AssociateToFeature("Main")
+cleanup.RegistryKey(msi.RegistryRootHKCU, `Software\Vendor\Product`).
+    Value("DefaultParent", "1").AsKeyPath()
+cleanup.WithRemoveFolder("VendorDir").WithRemoveFolder("LocalProgramsFolder")
+if err := msi.SetComponentCondition(cleanup, "NOT INSTALLFOLDER OR INSTALLFOLDER ~= DefaultPath"); err != nil {
+    return err
+}
+```
+
+Here `DefaultPath` is a property set to the full default product path, including
+the trailing backslash, before costing. Restore any saved override before
+costing too. The condition controls installation of the whole component.
+Both custom parent IDs stay in `RemoveFile` for ICE64. Here `LocalProgramsFolder`
+is an authored `Programs` child of `LocalAppDataFolder`. A default uninstall
+can remove it if empty. Stop before the standard `LocalAppDataFolder` itself. See the
+[working fixture](internal/removefolderfixture/main.go) for both sequences.
 
 ### Target platform
 

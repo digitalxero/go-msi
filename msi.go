@@ -8,6 +8,7 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"unicode/utf16"
 )
 
 // PackageBuilder is the root entry for the public declarative MSI package
@@ -485,11 +486,12 @@ type shortcutEntry struct {
 }
 
 type compEntry struct {
-	id      string
-	dirID   string
-	guid    string
-	keyPath any
-	attrs   int16
+	condition string
+	id        string
+	dirID     string
+	guid      string
+	keyPath   any
+	attrs     int16
 	// attrsSet records an explicit WithAttributes call so compile-time defaults
 	// (the platform's 64-bit bit) never override what the caller asked for.
 	attrsSet   bool
@@ -914,6 +916,24 @@ func (d *dirHandle) Subdirectory(id, defaultDir string) DirectoryBuilder {
 type compHandle struct {
 	pkg *msiPackage
 	id  string
+}
+
+// SetComponentCondition sets Component.Condition on a component from NewPackage.
+// The expression uses Windows Installer condition syntax. An empty expression
+// clears it. Windows Installer evaluates the condition during costing. It
+// controls the entire component, including its key path and RemoveFile rows.
+// Use a separate component for cleanup that should only accompany certain
+// installs. This does not change the component's Transitive attribute.
+func SetComponentCondition(component ComponentBuilder, condition string) error {
+	c, ok := component.(*compHandle)
+	if !ok || c == nil {
+		return fmt.Errorf("msi: SetComponentCondition requires a component from NewPackage")
+	}
+	if strings.ContainsRune(condition, 0) || len(utf16.Encode([]rune(condition))) > 255 || (condition != "" && strings.TrimSpace(condition) == "") {
+		return fmt.Errorf("msi: component %q: invalid Condition (expected up to 255 UTF-16 units without NUL or blank text)", c.id)
+	}
+	c.pkg.compEntries[c.id].condition = condition
+	return nil
 }
 
 func (c *compHandle) WithGUID(guid string) ComponentBuilder {

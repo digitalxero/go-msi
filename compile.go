@@ -508,7 +508,7 @@ func compileMSIPackage(p *msiPackage) (msiDatabase, error) {
 		if (e.asKeyPathRegistry && kp != nil) || folder.registryID != "" {
 			attrs |= msidbComponentAttributesRegistryKeyPath
 		}
-		db.WithComponent(cid, g, e.dirID, attrs, kp)
+		db.WithComponent(cid, g, e.dirID, attrs, e.condition, kp)
 
 		for _, f := range e.files {
 			hasFiles = true
